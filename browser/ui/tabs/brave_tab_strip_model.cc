@@ -8,9 +8,11 @@
 #include <algorithm>
 #include <cstdint>
 #include <memory>
+#include <variant>
 #include <vector>
 
 #include "base/containers/span.h"
+#include "base/notreached.h"
 #include "brave/browser/ui/tabs/brave_tab_prefs.h"
 #include "brave/browser/ui/tabs/brave_tree_tab_strip_collection_delegate.h"
 #include "brave/browser/ui/tabs/public/tab_cycling_controller.h"
@@ -161,6 +163,133 @@ BraveTabStripModel::TakeTreeTabSubtreeSelectedOnPress() {
   return std::exchange(tree_tab_subtree_selected_on_press_, std::nullopt);
 }
 
+void BraveTabStripModel::SetTreeTabDragTarget(
+    std::optional<TreeTabDragTarget> target) {
+  if (!tree_tab_delegate_) {
+    return;
+  }
+  tree_tab_delegate_->set_pending_drag_target(target);
+}
+
+bool BraveTabStripModel::IsTreeTabDragTargetSatisfied(
+    const TreeTabDragTarget& drag_target) {
+  // This mirrors BraveTreeTabStripCollectionDelegate::MaybeInsertWithDragTarget
+  // for the already moved selected tabs. When the delegate can't honor the
+  // hint at the current position it falls back to the default nesting, so
+  // there is nothing more to do and this returns true. Otherwise returns
+  // whether the tabs are placed where the delegate would place them.
+  using tabs::TreeTabNodeTabCollection;
+  if (!tree_tab_model_) {
+    return true;
+  }
+
+  const auto& selected_indices =
+      selection_model().GetListSelectionModel().selected_indices();
+  if (selected_indices.empty()) {
+    return true;
+  }
+  const int first = static_cast<int>(*selected_indices.begin());
+  const int last = static_cast<int>(*selected_indices.rbegin());
+  auto* first_node = TreeTabNodeTabCollection::GetNearestTreeTabNodeCollection(
+      GetTabAtIndex(first));
+  auto* last_node = TreeTabNodeTabCollection::GetNearestTreeTabNodeCollection(
+      GetTabAtIndex(last));
+  if (!first_node || !last_node || IsTabPinned(first)) {
+    return true;
+  }
+
+  const tabs::TabInterface* target_tab = drag_target.target.Get();
+  if (!target_tab) {
+    // Top-level nodes at the end of the strip.
+    if (drag_target.hint != TreeTabDragHint::kSibling || last != count() - 1) {
+      return true;
+    }
+    return first_node->GetParentCollection()->type() ==
+           tabs::TabCollection::Type::UNPINNED;
+  }
+
+  const int target_index = GetIndexOfTab(target_tab);
+  if (target_index == kNoTab || IsTabPinned(target_index)) {
+    return true;
+  }
+
+  if (target_index == last + 1) {
+    // The target is right below the moved tabs: they should be siblings placed
+    // right before it.
+    if (drag_target.hint != TreeTabDragHint::kSibling) {
+      return true;
+    }
+    auto* target_node =
+        TreeTabNodeTabCollection::GetNearestTreeTabNodeCollection(target_tab);
+    if (!target_node || target_node->GetTabAtIndexRecursive(0) != target_tab) {
+      return true;
+    }
+    auto* parent = target_node->GetParentCollection();
+    // The last moved node is the ancestor of |last_node| that is a child of
+    // |parent|.
+    tabs::TabCollection* last_moved = last_node;
+    while (last_moved && last_moved->GetParentCollection() != parent) {
+      last_moved = last_moved->GetParentCollection();
+    }
+    if (!last_moved || first_node->GetParentCollection() != parent) {
+      return false;
+    }
+    const auto last_moved_index = parent->GetIndexOfCollection(last_moved);
+    const auto target_node_index = parent->GetIndexOfCollection(target_node);
+    return last_moved_index && target_node_index &&
+           *last_moved_index + 1 == *target_node_index;
+  }
+
+  if (target_index != first - 1) {
+    return true;
+  }
+
+  // The target is right above the moved tabs.
+  auto* target_node =
+      TreeTabNodeTabCollection::GetTreeTabNodeCollection(target_tab);
+  if (!target_node) {
+    return true;
+  }
+
+  switch (drag_target.hint) {
+    case TreeTabDragHint::kChild:
+      if (target_node->node().collapsed()) {
+        return true;
+      }
+      return first_node->GetParentCollection() == target_node &&
+             target_node->GetIndexOfCollection(first_node) == 1u;
+    case TreeTabDragHint::kSibling: {
+      auto* parent = target_node->GetParentCollection();
+      if (first_node->GetParentCollection() == parent) {
+        const auto first_node_index = parent->GetIndexOfCollection(first_node);
+        const auto target_node_index =
+            parent->GetIndexOfCollection(target_node);
+        if (first_node_index && target_node_index &&
+            *first_node_index == *target_node_index + 1) {
+          return true;
+        }
+      }
+      // The delegate places the moved tabs after the target node only when it
+      // has no children other than the moved ones.
+      for (const auto& child : target_node->GetChildren()) {
+        const auto* child_collection =
+            std::get_if<std::unique_ptr<tabs::TabCollection>>(&child);
+        if (!child_collection || (*child_collection)->type() !=
+                                     tabs::TabCollection::Type::TREE_NODE) {
+          continue;
+        }
+        const tabs::TabInterface* child_tab =
+            (*child_collection)->GetTabAtIndexRecursive(0);
+        if (!child_tab || !IsTabSelected(GetIndexOfTab(child_tab))) {
+          return true;
+        }
+      }
+      return false;
+    }
+  }
+  NOTREACHED();
+}
+
 void BraveTabStripModel::CycleToNextMRUTab(TabStripUserGestureDetails detail) {
   CycleMRUTab(*this, TabCyclingController::Direction::kNext, detail);
 }
@@ -246,9 +375,11 @@ void BraveTabStripModel::BuildTreeTabs() {
                   &BraveTabStripModel::NotifyTreeTabNodeChildrenChanged,
                   base::Unretained(this))));
 
-  contents_data()->SetDelegate(
+  auto tree_tab_delegate =
       std::make_unique<BraveTreeTabStripCollectionDelegate>(
-          *contents_data(), tree_tab_model_->GetWeakPtr()));
+          *contents_data(), tree_tab_model_->GetWeakPtr());
+  tree_tab_delegate_ = tree_tab_delegate.get();
+  contents_data()->SetDelegate(std::move(tree_tab_delegate));
 
   auto change = TreeTabChange(TreeTabChange::kTreeInitialized,
                               tree_tab::TreeTabNodeId::CreateEmpty(), nullptr);
@@ -262,6 +393,7 @@ void BraveTabStripModel::FlattenTreeTabs() {
     return;
   }
 
+  tree_tab_delegate_ = nullptr;
   contents_data()->SetDelegate(nullptr);
   tree_tab_node_will_be_destroyed_subscription_.reset();
   tree_tab_node_created_subscription_.reset();
