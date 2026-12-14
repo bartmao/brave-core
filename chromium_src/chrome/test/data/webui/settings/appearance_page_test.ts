@@ -136,7 +136,9 @@ suite('BraveAppearancePage', () => {
     await whenCheck(submit, () => !submit.disabled)
     assertFalse(input.invalid)
 
-    submit.click()
+    // Enter in the input submits, like clicking Add.
+    input.dispatchEvent(new KeyboardEvent(
+        'keypress', {key: 'Enter', bubbles: true, composed: true}))
     await whenCheck(root, () => getSites().length === 1)
     assertDeepEquals(['mail.example.com'], getSites())
     assertFalse(!!root.querySelector('#addDialog'))

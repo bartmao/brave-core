@@ -84,6 +84,7 @@ void NightModeHandler::HandleValidateSite(const base::ListValue& args) {
 
 void NightModeHandler::HandleAddExcludedSite(const base::ListValue& args) {
   CHECK_EQ(args.size(), 1U);
+  AllowJavascript();
   std::optional<std::string_view> input = args[0].GetIfStr();
   if (!input) {
     return;
@@ -95,6 +96,7 @@ void NightModeHandler::HandleAddExcludedSite(const base::ListValue& args) {
 
 void NightModeHandler::HandleRemoveExcludedSite(const base::ListValue& args) {
   CHECK_EQ(args.size(), 1U);
+  AllowJavascript();
   std::optional<std::string_view> host = args[0].GetIfStr();
   if (!host) {
     return;
