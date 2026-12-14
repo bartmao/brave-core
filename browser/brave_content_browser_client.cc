@@ -172,6 +172,7 @@
 
 #if !BUILDFLAG(IS_ANDROID)
 #include "brave/browser/hid/brave_hid_delegate.h"
+#include "brave/browser/night_mode/night_mode_tab_helper.h"
 #include "brave/browser/night_mode/night_mode_utils.h"
 #include "brave/browser/ui/geolocation/brave_geolocation_permission_tab_helper.h"
 #include "brave/browser/ui/webui/brave_new_tab_page_refresh/brave_new_tab_page.mojom.h"
@@ -1822,16 +1823,18 @@ bool UpdateNightModeWebPreferences(WebContents* web_contents,
   // live in a shared profile that doesn't register it.
   Profile* profile = webui::GetUserProfile(web_contents);
 
-  bool night_mode_active = false;
-  if (profile && night_mode::IsSupportedForProfile(*profile) &&
-      !main_frame_site.GetSecurityPrincipal().IsWebUI() &&
-      night_mode::BrowserUsesDarkTheme(*profile)) {
-    const HostContentSettingsMap* map =
-        HostContentSettingsMapFactory::GetForProfile(profile);
-    night_mode_active =
-        map && night_mode::IsActiveForURL(*profile->GetPrefs(), *map,
-                                          web_contents->GetLastCommittedURL());
+  // While a navigation is about to commit, the page it commits applies.
+  night_mode::NightModeTabHelper::Page page{
+      .url = web_contents->GetLastCommittedURL(),
+      .is_webui = main_frame_site.GetSecurityPrincipal().IsWebUI()};
+  if (const auto* helper =
+          night_mode::NightModeTabHelper::FromWebContents(web_contents);
+      helper && helper->committing_page()) {
+    page = *helper->committing_page();
   }
+  const bool night_mode_active =
+      profile &&
+      night_mode::ShouldDarkenPage(*profile, page.url, page.is_webui);
 
   bool changed = web_prefs->force_dark_mode_enabled != night_mode_active;
   web_prefs->force_dark_mode_enabled = night_mode_active;

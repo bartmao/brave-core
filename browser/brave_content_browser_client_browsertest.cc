@@ -731,6 +731,59 @@ IN_PROC_BROWSER_TEST_F(BraveContentBrowserClientNightModeTest,
   ASSERT_TRUE(WaitForForceDark(contents, true));
 }
 
+// Private windows inherit the regular profile's exclusions, and their open
+// pages update when those change.
+IN_PROC_BROWSER_TEST_F(BraveContentBrowserClientNightModeTest,
+                       PrivateWindowsFollowExclusionChanges) {
+  prefs()->SetBoolean(prefs::kWebKitForceDarkModeEnabled, true);
+  auto* private_browser = CreateIncognitoBrowser();
+  const GURL url = embedded_test_server()->GetURL("a.com", "/simple.html");
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(private_browser, url));
+  content::WebContents* contents =
+      private_browser->tab_strip_model()->GetActiveWebContents();
+  ASSERT_TRUE(WaitForForceDark(contents, true));
+
+  SetExcluded(url, true);
+  ASSERT_TRUE(WaitForForceDark(contents, false));
+
+  SetExcluded(url, false);
+  ASSERT_TRUE(WaitForForceDark(contents, true));
+}
+
+// A page starts with its own Night Mode state rather than the previous page's,
+// so an excluded page isn't darkened, even briefly, when opened from a
+// darkened one, and the other way around. In a private window with a light OS
+// theme, the color scheme the page sees while loading shows that state.
+IN_PROC_BROWSER_TEST_F(BraveContentBrowserClientNightModeTest,
+                       PagesStartWithTheirOwnState) {
+  prefs()->SetBoolean(prefs::kWebKitForceDarkModeEnabled, true);
+  auto* private_browser = CreateIncognitoBrowser();
+  content::WebContents* contents =
+      private_browser->tab_strip_model()->GetActiveWebContents();
+  const GURL darkened_url = embedded_test_server()->GetURL(
+      "a.com", "/night_mode_initial_color_scheme.html");
+  const GURL excluded_url = embedded_test_server()->GetURL(
+      "b.com", "/night_mode_initial_color_scheme.html");
+  SetExcluded(excluded_url, true);
+
+  const auto prefers_dark_at_start = [&] {
+    return content::EvalJs(contents, "window.prefersDarkAtStart");
+  };
+  // Covers both browser-initiated and renderer-initiated navigations, across
+  // a few round trips since the previous state only leaked sometimes.
+  for (int i = 0; i < 3; ++i) {
+    SCOPED_TRACE(testing::Message() << "Round trip " << i);
+    ASSERT_TRUE(ui_test_utils::NavigateToURL(private_browser, darkened_url));
+    EXPECT_EQ(true, prefers_dark_at_start());
+    ASSERT_TRUE(ui_test_utils::NavigateToURL(private_browser, excluded_url));
+    EXPECT_EQ(false, prefers_dark_at_start());
+    ASSERT_TRUE(content::NavigateToURLFromRenderer(contents, darkened_url));
+    EXPECT_EQ(true, prefers_dark_at_start());
+    ASSERT_TRUE(content::NavigateToURLFromRenderer(contents, excluded_url));
+    EXPECT_EQ(false, prefers_dark_at_start());
+  }
+}
+
 #if BUILDFLAG(IS_WIN)
 
 class WinBraveContentBrowserClientTest

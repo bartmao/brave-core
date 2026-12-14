@@ -15,6 +15,8 @@ source_set("night_mode") {
     "//base",
     "//chrome/browser/ui/tabs:tabs_public",
     "//components/content_settings/core/browser",
+    "//ui/base/unowned_user_data",
+    "//url",
   ]
 }
 
@@ -40,6 +42,7 @@ source_set("impl") {
     "//components/tabs:public",
     "//components/url_formatter",
     "//content/public/browser",
+    "//third_party/blink/public/common",
     "//url",
   ]
 }

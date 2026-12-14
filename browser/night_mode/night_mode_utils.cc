@@ -10,6 +10,7 @@
 #include "base/strings/strcat.h"
 #include "base/strings/string_util.h"
 #include "brave/components/content_settings/core/common/content_settings_util.h"
+#include "chrome/browser/content_settings/host_content_settings_map_factory.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/themes/theme_service.h"
 #include "chrome/browser/themes/theme_service_factory.h"
@@ -88,6 +89,16 @@ bool IsActiveForURL(const PrefService& prefs,
                     const HostContentSettingsMap& map,
                     const GURL& url) {
   return IsEnabled(prefs) && !IsExcludedForURL(map, url);
+}
+
+bool ShouldDarkenPage(Profile& profile, const GURL& url, bool is_webui) {
+  if (!IsSupportedForProfile(profile) || is_webui ||
+      !BrowserUsesDarkTheme(profile)) {
+    return false;
+  }
+  const HostContentSettingsMap* map =
+      HostContentSettingsMapFactory::GetForProfile(&profile);
+  return map && IsActiveForURL(*profile.GetPrefs(), *map, url);
 }
 
 void ToggleForURL(PrefService& prefs,
