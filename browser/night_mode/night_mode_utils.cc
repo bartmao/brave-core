@@ -36,6 +36,10 @@ bool IsEnabled(const PrefService& prefs) {
   return prefs.GetBoolean(prefs::kWebKitForceDarkModeEnabled);
 }
 
+bool IsSupportedForProfile(const Profile& profile) {
+  return !profile.IsTor();
+}
+
 bool BrowserUsesDarkTheme(Profile& profile) {
   // Private and Tor windows always use a dark theme, whatever the theme of
   // regular windows.

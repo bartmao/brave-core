@@ -72,6 +72,14 @@ TEST_F(NightModeUtilsTest, BrowserUsesDarkTheme) {
   EXPECT_TRUE(BrowserUsesDarkTheme(*private_profile));
 }
 
+// Tor windows are covered by
+// BraveContentBrowserClientNightModeTest.DoesNotApplyInTorWindows.
+TEST_F(NightModeUtilsTest, IsSupportedForProfile) {
+  EXPECT_TRUE(IsSupportedForProfile(profile()));
+  EXPECT_TRUE(IsSupportedForProfile(
+      *profile().GetPrimaryOTRProfile(/*create_if_needed=*/true)));
+}
+
 TEST_F(NightModeUtilsTest, CanExcludeURL) {
   EXPECT_TRUE(CanExcludeURL(GURL("https://example.com/page")));
   EXPECT_TRUE(CanExcludeURL(GURL("http://127.0.0.1:8080/")));

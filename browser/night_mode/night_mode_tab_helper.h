@@ -6,6 +6,8 @@
 #ifndef BRAVE_BROWSER_NIGHT_MODE_NIGHT_MODE_TAB_HELPER_H_
 #define BRAVE_BROWSER_NIGHT_MODE_NIGHT_MODE_TAB_HELPER_H_
 
+#include <memory>
+
 #include "base/scoped_observation.h"
 #include "chrome/browser/ui/tabs/contents_observing_tab_feature.h"
 #include "components/content_settings/core/browser/content_settings_observer.h"
@@ -23,6 +25,10 @@ namespace night_mode {
 class NightModeTabHelper : public tabs::ContentsObservingTabFeature,
                            public content_settings::Observer {
  public:
+  // Returns null in windows where Night Mode doesn't apply, i.e. Tor windows.
+  static std::unique_ptr<NightModeTabHelper> MaybeCreate(
+      tabs::TabInterface& tab);
+
   explicit NightModeTabHelper(tabs::TabInterface& tab);
   NightModeTabHelper(const NightModeTabHelper&) = delete;
   NightModeTabHelper& operator=(const NightModeTabHelper&) = delete;

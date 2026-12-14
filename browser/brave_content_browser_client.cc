@@ -907,7 +907,7 @@ void BraveContentBrowserClient::RegisterTrustedWebUIInterfaceBrokers(
   }
 #endif
 
-#else   // !BUILDFLAG(IS_ANDROID)
+#else  // !BUILDFLAG(IS_ANDROID)
   registry.ForWebUI<NewTabTakeoverUI>()
       .Add<new_tab_takeover::mojom::NewTabTakeover>();
 
@@ -1809,12 +1809,12 @@ bool UpdateGlobalPrivacyControlWebPreference(WebContents* web_contents,
 }
 
 #if !BUILDFLAG(IS_ANDROID)
-// Night Mode only darkens web pages while the browser uses a dark theme. WebUI
-// is excluded since it already has its own dark theme, and so are the hosts
-// the user excluded. Darkened pages also prefer a dark color scheme: pages in
-// private windows otherwise follow the OS theme, and sites with their own dark
-// theme should use it rather than be force-darkened. Returns true if
-// `web_prefs` changed.
+// Night Mode only darkens web pages while the browser uses a dark theme, and
+// never in Tor windows. WebUI is excluded since it already has its own dark
+// theme, and so are the hosts the user excluded. Darkened pages also prefer a
+// dark color scheme: pages in private windows otherwise follow the OS theme,
+// and sites with their own dark theme should use it rather than be
+// force-darkened. Returns true if `web_prefs` changed.
 bool UpdateNightModeWebPreferences(WebContents* web_contents,
                                    const content::SiteInstance& main_frame_site,
                                    WebPreferences* web_prefs) {
@@ -1823,7 +1823,8 @@ bool UpdateNightModeWebPreferences(WebContents* web_contents,
   Profile* profile = webui::GetUserProfile(web_contents);
 
   bool night_mode_active = false;
-  if (profile && !main_frame_site.GetSecurityPrincipal().IsWebUI() &&
+  if (profile && night_mode::IsSupportedForProfile(*profile) &&
+      !main_frame_site.GetSecurityPrincipal().IsWebUI() &&
       night_mode::BrowserUsesDarkTheme(*profile)) {
     const HostContentSettingsMap* map =
         HostContentSettingsMapFactory::GetForProfile(profile);

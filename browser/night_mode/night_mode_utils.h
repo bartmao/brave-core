@@ -25,6 +25,11 @@ namespace night_mode {
 
 bool IsEnabled(const PrefService& prefs);
 
+// Whether Night Mode can darken pages in `profile`'s windows. It never does in
+// Tor windows: darkened pages, and their dark color scheme, would let sites
+// tell apart Tor users who turned Night Mode on in their regular windows.
+bool IsSupportedForProfile(const Profile& profile);
+
 // Whether `profile`'s windows use a dark theme: always in private and Tor
 // windows, otherwise with the Dark theme, or the Device theme while the OS
 // uses a dark theme. Night Mode only darkens pages then.

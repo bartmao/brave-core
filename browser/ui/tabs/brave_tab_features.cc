@@ -356,8 +356,7 @@ void BraveTabFeatures::Init(TabInterface& tab, Profile* profile) {
 
   brave_shields_tab_helper_ =
       std::make_unique<brave_shields::BraveShieldsTabHelper>(tab);
-  night_mode_tab_helper_ =
-      std::make_unique<night_mode::NightModeTabHelper>(tab);
+  night_mode_tab_helper_ = night_mode::NightModeTabHelper::MaybeCreate(tab);
   perf_predictor_tab_helper_ =
       std::make_unique<brave_perf_predictor::PerfPredictorTabHelper>(tab);
 

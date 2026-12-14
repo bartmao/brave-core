@@ -609,27 +609,29 @@ IN_PROC_BROWSER_TEST_F(BraveContentBrowserClientNightModeTest,
 }
 
 #if BUILDFLAG(ENABLE_TOR)
-// Tor windows always use a dark theme too.
+// Night Mode never applies in Tor windows, even though they use a dark theme:
+// darkened pages, and their dark color scheme, would set apart Tor users who
+// turned it on in their regular windows.
 IN_PROC_BROWSER_TEST_F(BraveContentBrowserClientNightModeTest,
-                       AppliesInTorWindows) {
+                       DoesNotApplyInTorWindows) {
   net::ProxyConfigServiceTor::SetBypassTorProxyConfigForTesting(true);
   tor::TorNavigationThrottle::SetSkipWaitForTorConnectedForTesting(true);
-  SetBrowserColorScheme(ThemeService::BrowserColorScheme::kLight);
+  SetBrowserColorScheme(ThemeService::BrowserColorScheme::kDark);
+  prefs()->SetBoolean(prefs::kWebKitForceDarkModeEnabled, true);
+  const GURL url = embedded_test_server()->GetURL("a.com", "/simple.html");
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
+  ASSERT_TRUE(WaitForForceDark(web_contents(), true));
+
   BrowserWindowInterface* tor_browser =
       TorProfileManager::SwitchToTorProfile(browser()->GetProfile());
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(
-      tor_browser, embedded_test_server()->GetURL("a.com", "/simple.html")));
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(tor_browser, url));
   content::WebContents* contents =
       tor_browser->tab_strip_model()->GetActiveWebContents();
   EXPECT_FALSE(contents->GetOrCreateWebPreferences().force_dark_mode_enabled);
-
-  prefs()->SetBoolean(prefs::kWebKitForceDarkModeEnabled, true);
-  ASSERT_TRUE(WaitForForceDark(contents, true));
-  EXPECT_EQ(blink::mojom::PreferredColorScheme::kDark,
+  // The page follows the light OS theme, like without Night Mode.
+  EXPECT_EQ(blink::mojom::PreferredColorScheme::kLight,
             GetPreferredColorScheme(contents));
-
-  prefs()->SetBoolean(prefs::kWebKitForceDarkModeEnabled, false);
-  ASSERT_TRUE(WaitForForceDark(contents, false));
+  EXPECT_TRUE(WaitForPageToPreferDark(contents, false));
 }
 #endif  // BUILDFLAG(ENABLE_TOR)
 

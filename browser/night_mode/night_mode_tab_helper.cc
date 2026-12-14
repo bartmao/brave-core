@@ -5,7 +5,9 @@
 
 #include "brave/browser/night_mode/night_mode_tab_helper.h"
 
+#include "brave/browser/night_mode/night_mode_utils.h"
 #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
+#include "chrome/browser/profiles/profile.h"
 #include "components/content_settings/core/browser/content_settings_type_set.h"
 #include "components/content_settings/core/common/content_settings_pattern.h"
 #include "components/content_settings/core/common/content_settings_types.h"
@@ -13,6 +15,16 @@
 #include "content/public/browser/web_contents.h"
 
 namespace night_mode {
+
+// static
+std::unique_ptr<NightModeTabHelper> NightModeTabHelper::MaybeCreate(
+    tabs::TabInterface& tab) {
+  if (!IsSupportedForProfile(*Profile::FromBrowserContext(
+          tab.GetContents()->GetBrowserContext()))) {
+    return nullptr;
+  }
+  return std::make_unique<NightModeTabHelper>(tab);
+}
 
 NightModeTabHelper::NightModeTabHelper(tabs::TabInterface& tab)
     : tabs::ContentsObservingTabFeature(tab) {
