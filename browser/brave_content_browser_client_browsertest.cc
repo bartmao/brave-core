@@ -572,12 +572,12 @@ IN_PROC_BROWSER_TEST_F(BraveContentBrowserClientNightModeTest,
   ASSERT_TRUE(WaitForForceDark(contents, true));
 }
 
-// Pages in private windows follow the OS theme, but Night Mode follows the
-// browser theme there too. Darkened pages prefer a dark color scheme.
+// Private windows always use a dark theme, so Night Mode darkens their pages
+// whatever the browser theme. Their pages otherwise follow the OS theme, so
+// darkened pages prefer a dark color scheme.
 IN_PROC_BROWSER_TEST_F(BraveContentBrowserClientNightModeTest,
-                       PrivateWindowsFollowTheBrowserTheme) {
+                       AppliesInPrivateWindows) {
   SetBrowserColorScheme(ThemeService::BrowserColorScheme::kLight);
-  prefs()->SetBoolean(prefs::kWebKitForceDarkModeEnabled, true);
   auto* private_browser = CreateIncognitoBrowser();
   ASSERT_TRUE(ui_test_utils::NavigateToURL(
       private_browser,
@@ -588,19 +588,50 @@ IN_PROC_BROWSER_TEST_F(BraveContentBrowserClientNightModeTest,
   EXPECT_EQ(blink::mojom::PreferredColorScheme::kLight,
             GetPreferredColorScheme(contents));
 
-  SetBrowserColorScheme(ThemeService::BrowserColorScheme::kDark);
+  prefs()->SetBoolean(prefs::kWebKitForceDarkModeEnabled, true);
   ASSERT_TRUE(WaitForForceDark(contents, true));
   EXPECT_EQ(blink::mojom::PreferredColorScheme::kDark,
             GetPreferredColorScheme(contents));
 
+  // The Device theme with a light OS theme doesn't stop it either.
   SetBrowserColorScheme(ThemeService::BrowserColorScheme::kSystem);
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      private_browser,
+      embedded_test_server()->GetURL("a.com", "/simple.html?2")));
+  EXPECT_TRUE(contents->GetOrCreateWebPreferences().force_dark_mode_enabled);
+  EXPECT_EQ(blink::mojom::PreferredColorScheme::kDark,
+            GetPreferredColorScheme(contents));
+
+  prefs()->SetBoolean(prefs::kWebKitForceDarkModeEnabled, false);
   ASSERT_TRUE(WaitForForceDark(contents, false));
   EXPECT_EQ(blink::mojom::PreferredColorScheme::kLight,
             GetPreferredColorScheme(contents));
-
-  SetOsColorScheme(ui::NativeTheme::PreferredColorScheme::kDark);
-  ASSERT_TRUE(WaitForForceDark(contents, true));
 }
+
+#if BUILDFLAG(ENABLE_TOR)
+// Tor windows always use a dark theme too.
+IN_PROC_BROWSER_TEST_F(BraveContentBrowserClientNightModeTest,
+                       AppliesInTorWindows) {
+  net::ProxyConfigServiceTor::SetBypassTorProxyConfigForTesting(true);
+  tor::TorNavigationThrottle::SetSkipWaitForTorConnectedForTesting(true);
+  SetBrowserColorScheme(ThemeService::BrowserColorScheme::kLight);
+  BrowserWindowInterface* tor_browser =
+      TorProfileManager::SwitchToTorProfile(browser()->GetProfile());
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      tor_browser, embedded_test_server()->GetURL("a.com", "/simple.html")));
+  content::WebContents* contents =
+      tor_browser->tab_strip_model()->GetActiveWebContents();
+  EXPECT_FALSE(contents->GetOrCreateWebPreferences().force_dark_mode_enabled);
+
+  prefs()->SetBoolean(prefs::kWebKitForceDarkModeEnabled, true);
+  ASSERT_TRUE(WaitForForceDark(contents, true));
+  EXPECT_EQ(blink::mojom::PreferredColorScheme::kDark,
+            GetPreferredColorScheme(contents));
+
+  prefs()->SetBoolean(prefs::kWebKitForceDarkModeEnabled, false);
+  ASSERT_TRUE(WaitForForceDark(contents, false));
+}
+#endif  // BUILDFLAG(ENABLE_TOR)
 
 // A page with its own dark theme uses it when Night Mode is on, even in a
 // private window whose pages otherwise follow a light OS theme.

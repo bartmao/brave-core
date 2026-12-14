@@ -5,10 +5,7 @@
 
 #include "brave/browser/night_mode/night_mode_tab_helper.h"
 
-#include "brave/browser/night_mode/night_mode_utils.h"
 #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
-#include "chrome/browser/profiles/profile.h"
-#include "chrome/browser/themes/theme_service_factory.h"
 #include "components/content_settings/core/browser/content_settings_type_set.h"
 #include "components/content_settings/core/common/content_settings_pattern.h"
 #include "components/content_settings/core/common/content_settings_types.h"
@@ -19,17 +16,10 @@ namespace night_mode {
 
 NightModeTabHelper::NightModeTabHelper(tabs::TabInterface& tab)
     : tabs::ContentsObservingTabFeature(tab) {
-  Profile* profile =
-      Profile::FromBrowserContext(tab.GetContents()->GetBrowserContext());
-  if (auto* map = HostContentSettingsMapFactory::GetForProfile(profile)) {
-    content_settings_observation_.Observe(map);
+  if (auto* map = HostContentSettingsMapFactory::GetForProfile(
+          tab.GetContents()->GetBrowserContext())) {
+    observation_.Observe(map);
   }
-  if (auto* theme_service = ThemeServiceFactory::GetForProfile(profile)) {
-    theme_service_observation_.Observe(theme_service);
-  }
-  // The Device theme follows the OS theme.
-  native_theme_observation_.Observe(ui::NativeTheme::GetInstanceForNativeUi());
-  browser_uses_dark_theme_ = BrowserUsesDarkTheme(*profile);
 }
 
 NightModeTabHelper::~NightModeTabHelper() = default;
@@ -44,30 +34,6 @@ void NightModeTabHelper::OnContentSettingChanged(
     return;
   }
   web_contents()->OnWebPreferencesChanged();
-}
-
-void NightModeTabHelper::OnThemeChanged() {
-  OnBrowserThemeMaybeChanged();
-}
-
-void NightModeTabHelper::OnNativeThemeUpdated(ui::NativeTheme* observed_theme) {
-  OnBrowserThemeMaybeChanged();
-}
-
-void NightModeTabHelper::OnBrowserThemeMaybeChanged() {
-  if (!web_contents()) {
-    return;
-  }
-  Profile* profile =
-      Profile::FromBrowserContext(web_contents()->GetBrowserContext());
-  const bool browser_uses_dark_theme = BrowserUsesDarkTheme(*profile);
-  if (browser_uses_dark_theme_ == browser_uses_dark_theme) {
-    return;
-  }
-  browser_uses_dark_theme_ = browser_uses_dark_theme;
-  if (IsEnabled(*profile->GetPrefs())) {
-    web_contents()->OnWebPreferencesChanged();
-  }
 }
 
 }  // namespace night_mode

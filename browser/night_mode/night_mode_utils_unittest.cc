@@ -54,16 +54,18 @@ TEST_F(NightModeUtilsTest, BrowserUsesDarkTheme) {
   EXPECT_TRUE(BrowserUsesDarkTheme(profile()));
   EXPECT_TRUE(BrowserUsesDarkTheme(*private_profile));
 
+  // Private windows always use a dark theme.
   theme_service->SetBrowserColorScheme(
       ThemeService::BrowserColorScheme::kLight);
   EXPECT_FALSE(BrowserUsesDarkTheme(profile()));
-  EXPECT_FALSE(BrowserUsesDarkTheme(*private_profile));
+  EXPECT_TRUE(BrowserUsesDarkTheme(*private_profile));
 
   theme_service->SetBrowserColorScheme(
       ThemeService::BrowserColorScheme::kSystem);
   os_settings_provider().SetPreferredColorScheme(
       ui::NativeTheme::PreferredColorScheme::kLight);
   EXPECT_FALSE(BrowserUsesDarkTheme(profile()));
+  EXPECT_TRUE(BrowserUsesDarkTheme(*private_profile));
   os_settings_provider().SetPreferredColorScheme(
       ui::NativeTheme::PreferredColorScheme::kDark);
   EXPECT_TRUE(BrowserUsesDarkTheme(profile()));

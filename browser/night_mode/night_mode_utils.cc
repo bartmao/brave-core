@@ -37,7 +37,11 @@ bool IsEnabled(const PrefService& prefs) {
 }
 
 bool BrowserUsesDarkTheme(Profile& profile) {
-  // Private profiles share their regular profile's ThemeService.
+  // Private and Tor windows always use a dark theme, whatever the theme of
+  // regular windows.
+  if (profile.IsIncognitoProfile()) {
+    return true;
+  }
   const ThemeService* theme_service =
       ThemeServiceFactory::GetForProfile(&profile);
   return theme_service && theme_service->BrowserUsesDarkColors();

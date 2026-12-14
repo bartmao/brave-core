@@ -13,10 +13,8 @@ source_set("night_mode") {
 
   public_deps = [
     "//base",
-    "//chrome/browser/themes",
     "//chrome/browser/ui/tabs:tabs_public",
     "//components/content_settings/core/browser",
-    "//ui/native_theme",
   ]
 }
 
@@ -42,7 +40,6 @@ source_set("impl") {
     "//components/tabs:public",
     "//components/url_formatter",
     "//content/public/browser",
-    "//ui/native_theme",
     "//url",
   ]
 }

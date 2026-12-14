@@ -25,9 +25,9 @@ namespace night_mode {
 
 bool IsEnabled(const PrefService& prefs);
 
-// Whether the browser uses a dark theme: the Dark theme, or the Device theme
-// while the OS uses a dark theme. Night Mode only darkens pages then. Private
-// windows follow the same setting.
+// Whether `profile`'s windows use a dark theme: always in private and Tor
+// windows, otherwise with the Dark theme, or the Device theme while the OS
+// uses a dark theme. Night Mode only darkens pages then.
 bool BrowserUsesDarkTheme(Profile& profile);
 
 // Whether `url`'s host can be excluded, i.e. it's an http(s) URL with a host.
