@@ -1,8 +1,8 @@
 diff --git a/chrome/browser/about_flags.cc b/chrome/browser/about_flags.cc
-index d5a0ff724447591ad18c5975be63d46253580a80..5f77ab8e129979e9dc85a27ac0867f5bce19253f 100644
+index 837614058b369e4e76e9bf5f600d72d072865d51..7ec4d8f2e981986ff819bee7587e3f9842d9b6c4 100644
 --- a/chrome/browser/about_flags.cc
 +++ b/chrome/browser/about_flags.cc
-@@ -5117,6 +5117,7 @@ constexpr char kEnterpriseIsolatedModeInternalName[] =
+@@ -5149,6 +5149,7 @@ constexpr char kEnableVulkanInternalName[] = "enable-vulkan";
  
  // When adding a new choice, add it to the end of the list.
  const FeatureEntry kFeatureEntries[] = {
