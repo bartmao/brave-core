@@ -484,7 +484,6 @@ source_set("platform_browser_tests") {
   if (enable_pdf || is_android) {
     sources += [ "pdf_text_extractor_browsertest.cc" ]
     deps += [
-      "//brave/components/constants",
       "//chrome/browser/profiles:profile",
       "//chrome/test:test_support",
       "//chrome/test/base:chrome_test_utils",
