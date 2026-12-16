@@ -40,7 +40,9 @@ class SidebarService : public KeyedService {
   enum class ShowSidebarOption {
     kShowAlways = 0,
     kShowOnMouseOver,
-    kShowOnClick,  // Don't use. Deprecated.
+    // Deprecated since 2022 and never set. The value is kept only so the
+    // options after it keep their persisted numbering - don't reuse it.
+    kShowOnClick,
     kShowNever,
   };
 
@@ -109,21 +111,31 @@ class SidebarService : public KeyedService {
                            ItemAddedBubbleAnchorViewTest);
   FRIEND_TEST_ALL_PREFIXES(SidebarBrowserTestV1AndV2, ItemAddedScrollTest);
 
-  static bool IsDisabledItemForGuest(SidebarItem::BuiltInItemType type);
-
   void LoadSidebarItems();
+  // Steps of LoadSidebarItems(). Each consumes the built-in items it accounts
+  // for out of `pending_defaults`, leaving the ones this profile has never
+  // been shown.
+  void LoadStoredItems(std::vector<SidebarItem>& pending_defaults);
+  void RemoveUserHiddenDefaults(std::vector<SidebarItem>& pending_defaults);
+  void InsertUnseenDefaults(std::vector<SidebarItem>& pending_defaults);
+
   void UpdateSidebarItemsToPrefStore();
   std::vector<SidebarItem> GetDefaultSidebarItems() const;
-  SidebarItem GetBuiltInItemForType(SidebarItem::BuiltInItemType type) const;
+
+  // Whether `type` may be offered right now, per policy, feature flag and
+  // opt-in state.
+  bool IsBuiltInItemAvailable(SidebarItem::BuiltInItemType type) const;
+  // The presentation properties of `type`. Only valid for an available type.
+  SidebarItem MakeBuiltInItem(SidebarItem::BuiltInItemType type) const;
+  // Composes the two above: std::nullopt when `type` isn't available.
+  std::optional<SidebarItem> GetBuiltInItemForType(
+      SidebarItem::BuiltInItemType type) const;
+
   std::vector<SidebarItem::BuiltInItemType> GetCurrentlyPresentBuiltInTypes()
       const;
-  void OnBuiltInItemPolicyChanged(const std::string& pref_name);
-  void OnPreferenceChanged(const std::string& pref_name);
-  void MigrateSidebarShowOptions();
-  void MigratePrefSidebarBuiltInItemsToHidden();
+  void OnBuiltInItemAvailabilityChanged();
+  void OnShowSidebarOptionChanged();
 
-  SidebarItem::BuiltInItemType GetPrevBuiltInItemFor(
-      const SidebarItem::BuiltInItemType& item) const;
   size_t GetBuiltInItemIndexToInsert(const std::vector<SidebarItem>& items,
                                      const SidebarItem& item) const;
 

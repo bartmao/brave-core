@@ -34,8 +34,10 @@ struct SidebarItem {
     kWebPanel,
   };
 
-  // Underlying values are used as id of items. Use explicit values so
-  // conditionally compiled items don't shift others.
+  // Underlying values are used as id of items, and are persisted in the
+  // kSidebarItems pref. Use explicit values so conditionally compiled items
+  // don't shift others, and never reuse a value: 5 was kHistory, which old
+  // profiles may still have stored.
   enum class BuiltInItemType {
     kNone = 0,
 #if BUILDFLAG(ENABLE_BRAVE_TALK)
@@ -46,7 +48,6 @@ struct SidebarItem {
 #endif
     kBookmarks = 3,
     kReadingList = 4,
-    kHistory = 5,
 #if BUILDFLAG(ENABLE_PLAYLIST)
     kPlaylist = 6,
 #endif
@@ -59,22 +60,21 @@ struct SidebarItem {
   };
 
   // Count of built-in items based on enabled features.
-  static constexpr size_t kBuiltInItemsCount =
-      3  // kBookmarks, kReadingList, kHistory
+  static constexpr size_t kBuiltInItemsCount = 2  // kBookmarks, kReadingList
 #if BUILDFLAG(ENABLE_BRAVE_WALLET)
-      + 1  // kWallet
+                                               + 1  // kWallet
 #endif
 #if BUILDFLAG(ENABLE_PLAYLIST)
-      + 1  // kPlaylist
+                                               + 1  // kPlaylist
 #endif
 #if BUILDFLAG(ENABLE_AI_CHAT)
-      + 1  // kChatUI
+                                               + 1  // kChatUI
 #endif
 #if BUILDFLAG(ENABLE_BRAVE_NEWS)
-      + 1  // kBraveNews
+                                               + 1  // kBraveNews
 #endif
 #if BUILDFLAG(ENABLE_BRAVE_TALK)
-      + 1  // kBraveTalk
+                                               + 1  // kBraveTalk
 #endif
       ;
 
