@@ -1228,6 +1228,39 @@ void SwapTabsInSplitWithSideBySide(BrowserWindowInterface* browser) {
   tab_strip_model->ReverseTabsInSplit(*split_id);
 }
 
+bool CanForkTabInSplitView(BrowserWindowInterface* browser) {
+  return CanOpenNewSplitTabsWithSideBySide(browser) &&
+         chrome::CanDuplicateTab(browser);
+}
+
+void ForkTabInSplitView(BrowserWindowInterface* browser,
+                        split_tabs::SplitTabCreatedSource source) {
+  if (!CanForkTabInSplitView(browser)) {
+    return;
+  }
+
+  auto* tab_strip_model = browser->tab_strip_model();
+  const int original_index = tab_strip_model->active_index();
+  if (original_index == TabStripModel::kNoTab) {
+    return;
+  }
+
+  chrome::DuplicateTab(browser);
+  const int duplicated_index = tab_strip_model->active_index();
+  if (duplicated_index == TabStripModel::kNoTab ||
+      duplicated_index == original_index) {
+    return;
+  }
+
+  // Pair original tab (left) with forked tab (right) in side-by-side split view.
+  tab_strip_model->ActivateTabAt(original_index);
+  tab_strip_model->AddToNewSplit(
+      {duplicated_index},
+      split_tabs::SplitTabVisualData(split_tabs::SplitTabLayout::kSideBySide),
+      source);
+  tab_strip_model->ActivateTabAt(duplicated_index);
+}
+
 void ForcePasteInBrowser(BrowserWindowInterface* browser) {
   CHECK(browser);
   auto* contents = browser->tab_strip_model()->GetActiveWebContents();

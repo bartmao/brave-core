@@ -357,6 +357,9 @@ gfx::Insets BraveVerticalTabStyle::GetContentsInsets() const {
 
   if (!is_pinned && is_vertical_tabs && IsSplitTab(tab())) {
     const gfx::Insets split_insets = GetInsetsInSplitTile();
+    if (IsSplitTabPartnerInSameRow()) {
+      return insets + split_insets;
+    }
     return insets +
            gfx::Insets::TLBR(split_insets.top(), 0, split_insets.bottom(), 0);
   }
@@ -631,12 +634,12 @@ gfx::Insets BraveVerticalTabStyle::GetInsetsInSplitTile() const {
   // In vertical tabs, the tile's bounding box is the union of the tabs' bounds.
   // Inset the inner edge so that the gap between split tabs matches the
   // padding.
-  const bool is_pinned = tab()->data().pinned;
   const int inner = padding / 2;
 
-  // Pinned tabs are laid out in a grid, so split tabs can be placed side by
-  // side or stacked when the grid has a single column.
-  if (is_pinned && IsSplitTabPartnerInSameRow()) {
+  // Split tabs can be laid out side by side in the same row (both pinned in a
+  // multi-column grid and unpinned when wide enough), or stacked vertically
+  // when narrow.
+  if (IsSplitTabPartnerInSameRow()) {
     return gfx::Insets::TLBR(padding, is_start ? padding : inner, padding,
                              is_start ? inner : padding);
   }

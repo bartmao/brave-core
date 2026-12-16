@@ -31,6 +31,8 @@ TEST(AcceleratorTableTest, CheckBraveAccelerators) {
   EXPECT_TRUE(HasCommandID(IDC_NEW_OFFTHERECORD_WINDOW_TOR));
   EXPECT_TRUE(HasCommandID(IDC_TOGGLE_SIDEBAR));
   EXPECT_TRUE(HasCommandID(IDC_NEW_SPLIT_TAB));
+  EXPECT_TRUE(HasCommandID(IDC_DUPLICATE_TAB));
+  EXPECT_TRUE(HasCommandID(IDC_FORK_TAB_IN_SPLIT_VIEW));
 }
 
 TEST(AcceleratorTableTest, CheckDuplicatedAccelerators) {

@@ -170,6 +170,13 @@ void RemoveSplitWithSideBySide(BrowserWindowInterface* browser);
 // Swap tabs in active tab.
 void SwapTabsInSplitWithSideBySide(BrowserWindowInterface* browser);
 
+// true if active tab can be duplicated into a new side-by-side split view.
+bool CanForkTabInSplitView(BrowserWindowInterface* browser);
+
+// Duplicate active tab and open it side-by-side with the original tab.
+void ForkTabInSplitView(BrowserWindowInterface* browser,
+                        split_tabs::SplitTabCreatedSource source);
+
 // Force pastes into the active web contents in the browser, if focused.
 void ForcePasteInBrowser(BrowserWindowInterface* browser);
 
