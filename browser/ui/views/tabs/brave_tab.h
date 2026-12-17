@@ -95,6 +95,10 @@ class BraveTab : public Tab
   void RemovedFromWidget() override;
   bool IsHovering() const override;
   bool OnMousePressed(const ui::MouseEvent& event) override;
+  void PaintChildren(const views::PaintInfo& paint_info) override;
+
+  void SetSplitDropTarget(bool is_target);
+  bool is_split_drop_target() const { return is_split_drop_target_; }
 
   // Returns whether this tab should have an accent painted.
   bool ShouldPaintTabAccent() const;
@@ -229,6 +233,7 @@ class BraveTab : public Tab
   bool showing_close_button_for_test() const { return showing_close_button_; }
 
   raw_ptr<SmallAccentIconView> small_accent_icon_view_ = nullptr;  // not owned
+  bool is_split_drop_target_ = false;
 
 #if BUILDFLAG(ENABLE_CONTAINERS)
   base::ScopedObservation<containers::ContainersService,

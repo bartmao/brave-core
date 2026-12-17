@@ -8,12 +8,20 @@
 #include <optional>
 
 #include "base/check.h"
+#include "base/functional/bind.h"
+#include "brave/browser/ui/sidebar/sidebar_utils.h"
+#include "brave/browser/ui/views/tabs/brave_tab.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/views/tabs/dragging/drag_session_data.h"
 #include "chrome/browser/ui/views/tabs/dragging/tab_drag_context.h"
 #include "chrome/browser/ui/views/tabs/tab.h"
+#include "content/public/browser/web_contents.h"
+#include "ui/gfx/geometry/insets.h"
 #include "ui/gfx/geometry/point.h"
+#include "ui/gfx/geometry/rect.h"
+#include "ui/gfx/geometry/rect_f.h"
 #include "ui/views/view.h"
+#include "ui/views/view_utils.h"
 
 DraggingTabsSession::DraggingTabsSession(
     DragSessionData drag_data,
@@ -27,7 +35,9 @@ DraggingTabsSession::DraggingTabsSession(
                                        initial_move,
                                        point_in_screen) {}
 
-DraggingTabsSession::~DraggingTabsSession() {}
+DraggingTabsSession::~DraggingTabsSession() {
+  ClearSplitTarget();
+}
 
 gfx::Point DraggingTabsSession::GetAttachedDragPoint(
     gfx::Point point_in_screen) {
@@ -47,6 +57,36 @@ gfx::Point DraggingTabsSession::GetAttachedDragPoint(
 }
 
 void DraggingTabsSession::MoveAttached(gfx::Point point_in_screen) {
+  if (content::WebContents* target_contents =
+          FindSplitTargetAtPoint(point_in_screen)) {
+    last_point_in_screen_ = point_in_screen;
+    if (candidate_split_target_contents_.get() != target_contents) {
+      ClearSplitTarget();
+      candidate_split_target_contents_ = target_contents->GetWeakPtr();
+      split_dwell_timer_.Start(FROM_HERE, kSplitDwellDelay, this,
+                               &DraggingTabsSession::OnSplitDwellTimerFired);
+    }
+
+    std::vector<views::View*> views(drag_data_.tab_drag_data_.size());
+    for (size_t i = 0; i < drag_data_.tab_drag_data_.size(); ++i) {
+      views[i] = drag_data_.tab_drag_data_[i].attached_view;
+    }
+    views::View* source_view =
+        drag_data_.source_view_drag_data()->attached_view;
+    drag_position_delegate_->LayoutDraggedViewsAt(
+        views, source_view, GetAttachedDragPoint(point_in_screen),
+        initial_move_);
+    initial_move_ = false;
+    if (is_showing_vertical_tabs_) {
+      views::View::ConvertPointFromScreen(base::to_address(attached_context_),
+                                          &point_in_screen);
+      last_move_attached_context_loc_ = point_in_screen.y();
+    }
+    return;
+  }
+
+  ClearSplitTarget();
+
   DraggingTabsSession_ChromiumImpl::MoveAttached(point_in_screen);
   if (!is_showing_vertical_tabs_) {
     return;
@@ -57,6 +97,108 @@ void DraggingTabsSession::MoveAttached(gfx::Point point_in_screen) {
   views::View::ConvertPointFromScreen(base::to_address(attached_context_),
                                       &point_in_screen);
   last_move_attached_context_loc_ = point_in_screen.y();
+}
+
+void DraggingTabsSession::ClearSplitTarget() {
+  split_dwell_timer_.Stop();
+  candidate_split_target_contents_.reset();
+  if (split_target_contents_) {
+    SetTabSplitDropHighlight(split_target_contents_.get(), false);
+    split_target_contents_.reset();
+  }
+}
+
+void DraggingTabsSession::OnSplitDwellTimerFired() {
+  if (!candidate_split_target_contents_) {
+    return;
+  }
+  TabStripModel* attached_model = attached_context_->GetTabStripModel();
+  if (attached_model->GetIndexOfWebContents(
+          candidate_split_target_contents_.get()) == TabStripModel::kNoTab) {
+    candidate_split_target_contents_.reset();
+    return;
+  }
+  split_target_contents_ = candidate_split_target_contents_;
+  SetTabSplitDropHighlight(split_target_contents_.get(), true);
+}
+
+void DraggingTabsSession::SetTabSplitDropHighlight(
+    content::WebContents* contents,
+    bool highlight) {
+  if (!contents) {
+    return;
+  }
+  views::View* tab_view = attached_context_->GetTabForContents(contents);
+  if (auto* brave_tab = views::AsViewClass<BraveTab>(tab_view)) {
+    brave_tab->SetSplitDropTarget(highlight);
+  }
+}
+
+content::WebContents* DraggingTabsSession::FindSplitTargetAtPoint(
+    gfx::Point point_in_screen) const {
+  if (drag_data_.num_dragging_tabs() != 1 ||
+      drag_data_.group_header_drag_data_.has_value()) {
+    return nullptr;
+  }
+
+  TabStripModel* attached_model = attached_context_->GetTabStripModel();
+  content::WebContents* dragged_contents = drag_data_.tab_drag_data_[0].contents;
+  if (!dragged_contents) {
+    return nullptr;
+  }
+
+  const int dragged_index =
+      attached_model->GetIndexOfWebContents(dragged_contents);
+  if (dragged_index == TabStripModel::kNoTab ||
+      attached_model->GetSplitForTab(dragged_index).has_value() ||
+      sidebar::IsWebPanelTab(attached_model->GetTabAtIndex(dragged_index))) {
+    return nullptr;
+  }
+
+  const bool dragged_pinned = attached_model->IsTabPinned(dragged_index);
+  const gfx::Point point_in_context = views::View::ConvertPointFromScreen(
+      base::to_address(attached_context_), point_in_screen);
+
+  for (int i = 0; i < attached_model->count(); ++i) {
+    if (i == dragged_index) {
+      continue;
+    }
+    if (attached_model->GetSplitForTab(i).has_value() ||
+        attached_model->IsTabPinned(i) != dragged_pinned ||
+        sidebar::IsWebPanelTab(attached_model->GetTabAtIndex(i))) {
+      continue;
+    }
+    if (const auto group = attached_model->GetTabGroupForTab(i);
+        group.has_value() && attached_model->IsGroupCollapsed(*group)) {
+      continue;
+    }
+
+    const views::View* const tab_view = drag_position_delegate_->GetTabAt(i);
+    if (!tab_view || !tab_view->GetVisible() || !tab_view->parent()) {
+      continue;
+    }
+
+    const gfx::Rect tab_bounds = ToEnclosingRect(
+        views::View::ConvertRectToTarget(tab_view->parent(),
+                                         base::to_address(attached_context_),
+                                         gfx::RectF(tab_view->bounds())));
+    if (!tab_bounds.Contains(point_in_context)) {
+      continue;
+    }
+
+    gfx::Rect split_zone = tab_bounds;
+    const bool is_vertical_layout =
+        is_showing_vertical_tabs_ && !attached_model->IsTabPinned(i);
+    if (is_vertical_layout) {
+      split_zone.Inset(gfx::Insets::VH(tab_bounds.height() / 4, 0));
+    } else {
+      split_zone.Inset(gfx::Insets::VH(0, tab_bounds.width() / 4));
+    }
+    if (split_zone.Contains(point_in_context)) {
+      return attached_model->GetWebContentsAt(i);
+    }
+  }
+  return nullptr;
 }
 
 std::optional<tab_groups::TabGroupId>

@@ -13,20 +13,27 @@
 #include "base/check.h"
 #include "base/check_op.h"
 #include "base/feature_list.h"
+#include "base/memory/weak_ptr.h"
+#include "brave/browser/ui/sidebar/sidebar_utils.h"
 #include "brave/browser/ui/tabs/brave_tab_prefs.h"
 #include "brave/browser/ui/tabs/public/vertical_tab_controller.h"
 #include "brave/browser/ui/views/frame/brave_browser_view.h"
 #include "brave/browser/ui/views/frame/vertical_tabs/vertical_tab_strip_container_view.h"
 #include "brave/browser/ui/views/frame/vertical_tabs/vertical_tab_strip_region_view.h"
 #include "brave/browser/ui/views/tabs/brave_tab_strip_layout_helper.h"
+#include "brave/browser/ui/views/tabs/dragging/dragging_tabs_session.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
 #include "chrome/browser/ui/tabs/features.h"
+#include "chrome/browser/ui/tabs/split_tab_metrics.h"
+#include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/views/tabs/dragging/tab_drag_context.h"
 #include "chrome/browser/ui/views/tabs/dragging/window_finder.h"
 #include "chrome/browser/ui/views/tabs/tab.h"
 #include "components/prefs/pref_service.h"
+#include "components/split_tabs/split_tab_visual_data.h"
 #include "components/tabs/public/tab_group.h"
+#include "content/public/browser/web_contents.h"
 #include "ui/views/view_utils.h"
 
 BraveTabDragController::BraveTabDragController() = default;
@@ -137,4 +144,60 @@ void BraveTabDragController::DetachAndAttachToNewContext(
   vertical_tab_state_resetter_ = region_view->ExpandTabStripForDragging();
   // Relayout tabs with expanded bounds.
   attached_context_->GetPositioningDelegate()->ForceLayout();
+}
+
+void BraveTabDragController::CompleteDrag() {
+  base::WeakPtr<content::WebContents> dragged_contents;
+  base::WeakPtr<content::WebContents> split_target_contents;
+  TabStripModel* target_model =
+      attached_context_ ? attached_context_->GetTabStripModel() : nullptr;
+
+  if (dragging_tabs_session_ && drag_data_.num_dragging_tabs() == 1 &&
+      !drag_data_.group_header_drag_data_.has_value()) {
+    if (drag_data_.tab_drag_data_[0].contents) {
+      dragged_contents = drag_data_.tab_drag_data_[0].contents->GetWeakPtr();
+    }
+    if (content::WebContents* target =
+            dragging_tabs_session_->split_target_contents()) {
+      split_target_contents = target->GetWeakPtr();
+    }
+    dragging_tabs_session_->ClearSplitTarget();
+  }
+
+  TabDragController::CompleteDrag();
+
+  if (!target_model || !dragged_contents || !split_target_contents ||
+      dragged_contents.get() == split_target_contents.get()) {
+    return;
+  }
+
+  const int target_index =
+      target_model->GetIndexOfWebContents(split_target_contents.get());
+  const int dragged_index =
+      target_model->GetIndexOfWebContents(dragged_contents.get());
+  if (target_index == TabStripModel::kNoTab ||
+      dragged_index == TabStripModel::kNoTab ||
+      target_index == dragged_index) {
+    return;
+  }
+
+  if (target_model->GetSplitForTab(target_index).has_value() ||
+      target_model->GetSplitForTab(dragged_index).has_value() ||
+      target_model->IsTabPinned(target_index) !=
+          target_model->IsTabPinned(dragged_index) ||
+      sidebar::IsWebPanelTab(target_model->GetTabAtIndex(target_index)) ||
+      sidebar::IsWebPanelTab(target_model->GetTabAtIndex(dragged_index))) {
+    return;
+  }
+
+  target_model->AddToNewSplit(
+      {target_index, dragged_index},
+      split_tabs::SplitTabVisualData(split_tabs::SplitTabLayout::kSideBySide),
+      split_tabs::SplitTabCreatedSource::kDragAndDropTab);
+
+  const int new_dragged_index =
+      target_model->GetIndexOfWebContents(dragged_contents.get());
+  if (new_dragged_index != TabStripModel::kNoTab) {
+    target_model->ActivateTabAt(new_dragged_index);
+  }
 }
