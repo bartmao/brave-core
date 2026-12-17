@@ -3,6 +3,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this file,
  * You can obtain one at https://mozilla.org/MPL/2.0/. */
 
+#include "brave/app/brave_command_ids.h"
 #include "brave/components/tor/buildflags/buildflags.h"
 #include "chrome/app/chrome_command_ids.h"
 
@@ -17,13 +18,23 @@ constexpr int kNewWindowCmdID = IDC_NEW_WINDOW;
       ui::VKEY_N                                                              \
   }                                                                           \
   , {IDC_TOGGLE_TAB_MUTE, ui::EF_CONTROL_DOWN, ui::VKEY_M},                   \
-      {IDC_COMMANDER, ui::EF_COMMAND_DOWN | ui::EF_SHIFT_DOWN, ui::VKEY_P}, { \
+      {IDC_COMMANDER, ui::EF_COMMAND_DOWN | ui::EF_SHIFT_DOWN, ui::VKEY_P},   \
+      {IDC_DUPLICATE_TAB, ui::EF_COMMAND_DOWN | ui::EF_SHIFT_DOWN,            \
+       ui::VKEY_K},                                                           \
+      {IDC_FORK_TAB_IN_SPLIT_VIEW, ui::EF_COMMAND_DOWN | ui::EF_ALT_DOWN,     \
+       ui::VKEY_K},                                                           \
+  {                                                                           \
     kNewWindowCmdID
 #else
 #define IDC_NEW_WINDOW                                                      \
   IDC_TOGGLE_TAB_MUTE, ui::EF_CONTROL_DOWN, ui::VKEY_M                      \
   }                                                                         \
-  , {IDC_COMMANDER, ui::EF_COMMAND_DOWN | ui::EF_SHIFT_DOWN, ui::VKEY_P}, { \
+  , {IDC_COMMANDER, ui::EF_COMMAND_DOWN | ui::EF_SHIFT_DOWN, ui::VKEY_P},   \
+      {IDC_DUPLICATE_TAB, ui::EF_COMMAND_DOWN | ui::EF_SHIFT_DOWN,          \
+       ui::VKEY_K},                                                         \
+      {IDC_FORK_TAB_IN_SPLIT_VIEW, ui::EF_COMMAND_DOWN | ui::EF_ALT_DOWN,   \
+       ui::VKEY_K},                                                         \
+  {                                                                         \
     kNewWindowCmdID
 #endif  // BUILDFLAG(ENABLE_TOR)
 

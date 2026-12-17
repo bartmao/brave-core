@@ -37,8 +37,10 @@
 #include "components/vector_icons/vector_icons.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/base/models/image_model.h"
+#include "ui/color/color_id.h"
 #include "ui/compositor/compositor.h"
 #include "ui/compositor/layer.h"
+#include "ui/compositor/paint_recorder.h"
 #include "ui/gfx/canvas.h"
 #include "ui/gfx/color_palette.h"
 #include "ui/gfx/favicon_size.h"
@@ -947,6 +949,65 @@ int BraveTab::GetTabMinWidthForMode(brave_tabs::TabMinWidthMode mode,
     case brave_tabs::TabMinWidthMode::kFull:
       return standard_width;
   }
+}
+
+void BraveTab::SetSplitDropTarget(bool is_target) {
+  if (is_split_drop_target_ == is_target) {
+    return;
+  }
+  is_split_drop_target_ = is_target;
+  SchedulePaint();
+}
+
+void BraveTab::PaintChildren(const views::PaintInfo& paint_info) {
+  Tab::PaintChildren(paint_info);
+  if (!is_split_drop_target_) {
+    return;
+  }
+
+  ui::PaintRecorder recorder(paint_info.context(), size());
+  gfx::Canvas* canvas = recorder.canvas();
+  gfx::RectF bounds(GetLocalBounds());
+  auto* vtc =
+      VerticalTabController::From(controller()->GetBrowserWindowInterface());
+  const bool is_vertical = vtc && vtc->ShouldShowBraveVerticalTabs();
+  const float horizontal_inset =
+      is_vertical ? 2.0f : tab_style()->GetTabOverlap() / 2.0f + 2.0f;
+  bounds.Inset(gfx::InsetsF::VH(2.0f, horizontal_inset));
+  if (bounds.IsEmpty()) {
+    return;
+  }
+
+  const float radius =
+      std::max(0.0f, static_cast<float>(tab_style()->GetBottomCornerRadius()) - 2.0f);
+  const auto* cp = GetColorProvider();
+  const SkColor border_color =
+      cp ? cp->GetColor(ui::kColorFocusableBorderFocused)
+         : gfx::kGoogleBlue500;
+
+  cc::PaintFlags fill_flags;
+  fill_flags.setAntiAlias(true);
+  fill_flags.setStyle(cc::PaintFlags::kFill_Style);
+  fill_flags.setColor(SkColorSetA(border_color, 36));
+  canvas->DrawRoundRect(bounds, radius, fill_flags);
+
+  cc::PaintFlags stroke_flags;
+  stroke_flags.setAntiAlias(true);
+  stroke_flags.setStyle(cc::PaintFlags::kStroke_Style);
+  stroke_flags.setStrokeWidth(2.0f);
+  stroke_flags.setColor(border_color);
+  canvas->DrawRoundRect(bounds, radius, stroke_flags);
+
+  const float center_x = bounds.CenterPoint().x();
+  const float divider_margin = std::min(6.0f, bounds.height() * 0.2f);
+  cc::PaintFlags divider_flags;
+  divider_flags.setAntiAlias(true);
+  divider_flags.setStyle(cc::PaintFlags::kStroke_Style);
+  divider_flags.setStrokeWidth(1.5f);
+  divider_flags.setColor(SkColorSetA(border_color, 180));
+  canvas->DrawLine(gfx::PointF(center_x, bounds.y() + divider_margin),
+                   gfx::PointF(center_x, bounds.bottom() - divider_margin),
+                   divider_flags);
 }
 
 BEGIN_METADATA(BraveTab)

@@ -23,6 +23,12 @@ constexpr AcceleratorMapping kBraveAcceleratorMap[] = {
     // Ctrl+Alt+T (Cmd+Alt+T on Mac)
     {ui::VKEY_T, ui::EF_PLATFORM_ACCELERATOR | ui::EF_ALT_DOWN,
      IDC_NEW_SPLIT_TAB},
+    // Ctrl+Shift+K (Cmd+Shift+K on Mac): Fork / duplicate active tab
+    {ui::VKEY_K, ui::EF_PLATFORM_ACCELERATOR | ui::EF_SHIFT_DOWN,
+     IDC_DUPLICATE_TAB},
+    // Ctrl+Alt+K (Cmd+Alt+K on Mac): Fork active tab directly into Split View
+    {ui::VKEY_K, ui::EF_PLATFORM_ACCELERATOR | ui::EF_ALT_DOWN,
+     IDC_FORK_TAB_IN_SPLIT_VIEW},
 #if BUILDFLAG(IS_MAC)
     // Command-Option-N
     {ui::VKEY_N, ui::EF_ALT_DOWN | ui::EF_PLATFORM_ACCELERATOR,

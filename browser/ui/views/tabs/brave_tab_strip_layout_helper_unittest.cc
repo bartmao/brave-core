@@ -327,13 +327,29 @@ TEST(BraveTabStripLayoutHelperUnitTest,
       tabs, 200, /*should_layout_pinned_tabs_in_grid=*/false);
   ASSERT_EQ(4u, bounds.size());
 
-  // Split tabs have no spacing between them, but grow toward each other to
-  // keep the outer edges of the split.
+  // When wide enough, adjacent unpinned split tabs sit side by side in a
+  // single row.
   EXPECT_EQ(bounds[0].bottom() + kVerticalTabsSpacing, bounds[1].y());
-  EXPECT_EQ(bounds[1].bottom(), bounds[2].y());
+  EXPECT_EQ(bounds[1].y(), bounds[2].y());
+  EXPECT_EQ(bounds[1].height(), kVerticalTabHeight);
+  EXPECT_EQ(bounds[2].height(), kVerticalTabHeight);
+  EXPECT_EQ(bounds[1].right(), bounds[2].x());
+  EXPECT_EQ(bounds[0].width(), bounds[1].width() + bounds[2].width());
   EXPECT_EQ(bounds[2].bottom() + kVerticalTabsSpacing, bounds[3].y());
+
+  // When narrow (collapsed), split tabs fall back to stacking vertically
+  // without spacing while keeping the outer edges of the split.
+  auto [narrow_bounds, narrow_domain] = CalculateVerticalTabBounds(
+      tabs, kVerticalTabMinWidth + 2 * kMarginForVerticalTabContainers,
+      /*should_layout_pinned_tabs_in_grid=*/false);
+  ASSERT_EQ(4u, narrow_bounds.size());
+  EXPECT_EQ(narrow_bounds[0].bottom() + kVerticalTabsSpacing,
+            narrow_bounds[1].y());
+  EXPECT_EQ(narrow_bounds[1].bottom(), narrow_bounds[2].y());
+  EXPECT_EQ(narrow_bounds[2].bottom() + kVerticalTabsSpacing,
+            narrow_bounds[3].y());
   EXPECT_EQ(2 * kVerticalTabHeight + kVerticalTabsSpacing,
-            bounds[2].bottom() - bounds[1].y());
+            narrow_bounds[2].bottom() - narrow_bounds[1].y());
 }
 
 TEST(BraveTabStripLayoutHelperUnitTest,

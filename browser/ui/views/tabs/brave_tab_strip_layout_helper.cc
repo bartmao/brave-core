@@ -137,6 +137,23 @@ void CalculateVerticalLayout(const std::vector<TabWidthConstraints>& tabs,
 
     rect.set_height(tab.state().open() == TabOpen::kOpen ? kVerticalTabHeight
                                                          : 0);
+
+    // Lay out adjacent unpinned split tabs side by side in a single row when
+    // there is enough width, falling back to vertical stacking when narrow.
+    if (iter + 1 != tabs.end() &&
+        AreAdjacentSplitTabs(tab.state(), (iter + 1)->state()) &&
+        rect.width() >= kVerticalTabMinWidth * 2) {
+      const int first_width = rect.width() / 2;
+      const int second_width = rect.width() - first_width;
+      result->push_back(
+          gfx::Rect(rect.x(), rect.y(), first_width, rect.height()));
+      result->push_back(gfx::Rect(rect.x() + first_width, rect.y(),
+                                  second_width, rect.height()));
+      ++iter;
+      rect.set_y(rect.bottom() + kVerticalTabsSpacing);
+      continue;
+    }
+
     result->push_back(rect);
 
     // Update rect for the next tab.
@@ -145,8 +162,8 @@ void CalculateVerticalLayout(const std::vector<TabWidthConstraints>& tabs,
     }
   }
 
-  // Tabs in the same split are stacked without spacing. They grow toward each
-  // other to keep the outer edges of the split.
+  // Stacked tabs in the same split have no spacing between them. They grow
+  // toward each other to keep the outer edges of the split.
   for (size_t index = first_index; index + 1 < result->size(); ++index) {
     if (!AreAdjacentSplitTabs(tabs[index].state(), tabs[index + 1].state())) {
       continue;
@@ -154,6 +171,9 @@ void CalculateVerticalLayout(const std::vector<TabWidthConstraints>& tabs,
 
     gfx::Rect& first = (*result)[index];
     gfx::Rect& second = (*result)[index + 1];
+    if (first.y() == second.y()) {
+      continue;
+    }
     first.set_height(first.height() + kSplitTabsSpacingPerTab);
     second.set_y(second.y() - kSplitTabsSpacingPerTab);
     second.set_height(second.height() + kSplitTabsSpacingPerTab);

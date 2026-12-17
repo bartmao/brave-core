@@ -13,9 +13,11 @@
 #include "base/scoped_observation.h"
 #include "base/test/bind.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/timer/timer.h"
 #include "brave/browser/ui/tabs/brave_tab_prefs.h"
 #include "brave/browser/ui/tabs/brave_tab_strip_model.h"
 #include "brave/browser/ui/tabs/tree_tab_model.h"
+#include "brave/browser/ui/views/tabs/brave_tab.h"
 #include "brave/components/tabs/public/tree_tab_node_id.h"
 #include "brave/components/tabs/public/tree_tab_node_tab_collection.h"
 #include "build/build_config.h"
@@ -480,4 +482,44 @@ IN_PROC_BROWSER_TEST_F(
 
   EXPECT_TRUE(dest_model.tree_model()->GetNode(parent_node_id));
   EXPECT_TRUE(dest_model.tree_model()->GetNode(child_node_id));
+}
+
+using SplitTabDragControllerTest =
+    TabDragControllerInteractiveTestMixin<InProcessBrowserTest>;
+
+IN_PROC_BROWSER_TEST_F(SplitTabDragControllerTest,
+                       DragTabOntoTabCreatesSplitView) {
+  TabStripModel* const model = browser()->tab_strip_model();
+  auto second_tab = std::make_unique<tabs::TabModel>(
+      content::WebContents::Create(
+          content::WebContents::CreateParams(browser()->GetProfile())),
+      model);
+  model->AddTab(std::move(second_tab), -1, ui::PAGE_TRANSITION_AUTO_BOOKMARK,
+                ADD_NONE);
+  ASSERT_EQ(model->count(), 2);
+
+  TabStrip* const tab_strip = GetTabStripForBrowser(browser());
+  ASSERT_TRUE(tab_strip);
+  tab_strip->StopAnimating();
+
+  Tab* const tab_a = tab_strip->tab_at(0);
+  BraveTab* const tab_b = static_cast<BraveTab*>(tab_strip->tab_at(1));
+  ASSERT_TRUE(PressInputAtCenter(tab_a));
+  // Move past the drag threshold inside tab_a to start the drag session first.
+  ASSERT_TRUE(DragInputToCenter(tab_a, gfx::Vector2d(20, 0)));
+  ASSERT_TRUE(DragInputToCenter(tab_b));
+
+  base::RunLoop dwell_run_loop;
+  base::OneShotTimer dwell_timer;
+  dwell_timer.Start(FROM_HERE, base::Milliseconds(260),
+                    dwell_run_loop.QuitClosure());
+  dwell_run_loop.Run();
+
+  EXPECT_TRUE(tab_b->is_split_drop_target());
+  ASSERT_TRUE(ReleaseInput());
+
+  EXPECT_FALSE(IsDragSessionActive(tab_strip));
+  EXPECT_FALSE(tab_b->is_split_drop_target());
+  ASSERT_TRUE(model->GetSplitForTab(0).has_value());
+  EXPECT_EQ(model->GetSplitForTab(0), model->GetSplitForTab(1));
 }

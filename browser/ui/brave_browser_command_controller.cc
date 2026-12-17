@@ -497,6 +497,7 @@ void BraveBrowserCommandController::InitBraveCommandState() {
 
   UpdateCommandEnabled(IDC_FORCE_PASTE, true);
 
+  UpdateCommandForSplitView();
   UpdateCommandForFocusMode();
 }
 
@@ -760,6 +761,9 @@ void BraveBrowserCommandController::UpdateCommandForSplitView() {
       brave::CanOpenNewSplitTabsWithSideBySide(base::to_address(browser_)));
   UpdateCommandEnabled(IDC_TILE_TABS, brave::CanSplitTabsWithSideBySide(
                                           base::to_address(browser_)));
+  UpdateCommandEnabled(
+      IDC_FORK_TAB_IN_SPLIT_VIEW,
+      brave::CanForkTabInSplitView(base::to_address(browser_)));
 
   const bool is_split_tabs = brave::IsSplitTabs(base::to_address(browser_));
   for (auto command_enabled_when_tab_is_split :
@@ -1118,6 +1122,12 @@ bool BraveBrowserCommandController::ExecuteBraveCommandWithDisposition(
     }
     case IDC_SWAP_SPLIT_VIEW: {
       brave::SwapTabsInSplitWithSideBySide(base::to_address(browser_));
+      break;
+    }
+    case IDC_FORK_TAB_IN_SPLIT_VIEW: {
+      brave::ForkTabInSplitView(
+          base::to_address(browser_),
+          split_tabs::SplitTabCreatedSource::kToolbarButton);
       break;
     }
     case IDC_FORCE_PASTE: {
